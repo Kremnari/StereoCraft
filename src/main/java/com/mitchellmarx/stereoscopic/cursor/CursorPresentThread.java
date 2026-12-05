@@ -111,6 +111,7 @@ public final class CursorPresentThread {
     private static volatile Method JNI_invokePP;
     private static volatile Method JNI_invokePPI;
     private static volatile Method MEMUTIL_memAddress;
+    private static boolean unsupportedPlatformLogged = false;
     private static volatile boolean cursorReflectionInitialized = false;
     private static volatile boolean cursorReflectionOk = false;
 
@@ -325,7 +326,11 @@ public final class CursorPresentThread {
     public static synchronized void ensureStarted() {
         if (INSTANCE != null) return;
         if (!isSupportedPlatform()) {
-            LOGGER.info("Async cursor disabled: only Windows is supported in this build.");
+            // Called on every stereo start; INSTANCE stays null here, so log only once.
+            if (!unsupportedPlatformLogged) {
+                unsupportedPlatformLogged = true;
+                LOGGER.info("Async cursor disabled: only Windows is supported in this build.");
+            }
             return;
         }
         // Catch LWJGL2 class/native init failures so unit-test JVMs (where lwjgl natives aren't
