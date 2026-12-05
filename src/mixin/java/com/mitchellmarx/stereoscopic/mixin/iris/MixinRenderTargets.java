@@ -132,6 +132,7 @@ public abstract class MixinRenderTargets implements PerEyeRenderTargetHooks.EyeA
             stereoscopic$leftNoHand          = noHand;
             stereoscopic$rightNoTranslucents = new DepthTexture(width, height, currentDepthFormat);
             stereoscopic$rightNoHand          = new DepthTexture(width, height, currentDepthFormat);
+            stereoscopic$linkDepthTwins();
 
             stereoscopic$enabled = true;
             PerEyeRenderTargetHooks.registerActiveTargets(this);
@@ -221,6 +222,33 @@ public abstract class MixinRenderTargets implements PerEyeRenderTargetHooks.EyeA
         }
     }
 
+    /** Point the LEFT depth textures' eye-routed getTextureId() at the current RIGHT siblings. */
+    @Unique
+    private void stereoscopic$linkDepthTwins() {
+        ((PerEyeRenderTargetHooks.EyeAwareDepthTexture) (Object) stereoscopic$leftNoTranslucents)
+            .stereoscopic$setRightTwin(stereoscopic$rightNoTranslucents);
+        ((PerEyeRenderTargetHooks.EyeAwareDepthTexture) (Object) stereoscopic$leftNoHand)
+            .stereoscopic$setRightTwin(stereoscopic$rightNoHand);
+    }
+
+    @Unique
+    private void stereoscopic$unlinkDepthTwins() {
+        if (stereoscopic$leftNoTranslucents != null) {
+            ((PerEyeRenderTargetHooks.EyeAwareDepthTexture) (Object) stereoscopic$leftNoTranslucents)
+                .stereoscopic$setRightTwin(null);
+        }
+        if (stereoscopic$leftNoHand != null) {
+            ((PerEyeRenderTargetHooks.EyeAwareDepthTexture) (Object) stereoscopic$leftNoHand)
+                .stereoscopic$setRightTwin(null);
+        }
+    }
+
+    /** Raw GL id; DepthTexture.getTextureId() on a LEFT texture is eye-routed. */
+    @Unique
+    private static int stereoscopic$rawId(DepthTexture t) {
+        return ((AccessorGlResource) (Object) t).stereoscopic$getGlId();
+    }
+
     @Override
     public int stereoscopic$getActiveEye() {
         return stereoscopic$activeEye;
@@ -284,12 +312,12 @@ public abstract class MixinRenderTargets implements PerEyeRenderTargetHooks.EyeA
         // Re-attach depth on the noTranslucentsDestFb / noHandDestFb to the active eye's depth
         // sibling. Iris's depthSourceFb reads MC's main depth which is shared across eyes (the
         // scratch FB carries one depth texture used by both eye passes).
+        // Raw ids: a LEFT texture's getTextureId() is eye-routed (MixinDepthTexture_PerEye) and
+        // stereoscopic$activeEye still holds the previous eye at this point.
         noTranslucentsDestFb.addDepthAttachment(
-            eyeIndex == 0 ? stereoscopic$leftNoTranslucents.getTextureId()
-                          : stereoscopic$rightNoTranslucents.getTextureId());
+            stereoscopic$rawId(eyeIndex == 0 ? stereoscopic$leftNoTranslucents : stereoscopic$rightNoTranslucents));
         noHandDestFb.addDepthAttachment(
-            eyeIndex == 0 ? stereoscopic$leftNoHand.getTextureId()
-                          : stereoscopic$rightNoHand.getTextureId());
+            stereoscopic$rawId(eyeIndex == 0 ? stereoscopic$leftNoHand : stereoscopic$rightNoHand));
 
         // Field swap so:
         //  - copyPreTranslucentDepth() / copyPreHandDepth() bind the active eye's texture as the
@@ -361,6 +389,7 @@ public abstract class MixinRenderTargets implements PerEyeRenderTargetHooks.EyeA
             stereoscopic$rightNoHand.destroy();
             stereoscopic$rightNoTranslucents = new DepthTexture(newWidth, newHeight, newDepthFormat);
             stereoscopic$rightNoHand          = new DepthTexture(newWidth, newHeight, newDepthFormat);
+            stereoscopic$linkDepthTwins();
 
             // Rebuild reverseMap — texture ids changed (resize allocates fresh GL textures).
             stereoscopic$reverseMap.clear();
@@ -405,6 +434,7 @@ public abstract class MixinRenderTargets implements PerEyeRenderTargetHooks.EyeA
         catch (Throwable t) { LOGGER.warn("[stereo] right noTranslucents destroy failed; GL texture leaked", t); }
         try { if (stereoscopic$rightNoHand != null) stereoscopic$rightNoHand.destroy(); }
         catch (Throwable t) { LOGGER.warn("[stereo] right noHand destroy failed; GL texture leaked", t); }
+        stereoscopic$unlinkDepthTwins();
         stereoscopic$leftNoTranslucents = null;
         stereoscopic$leftNoHand = null;
         stereoscopic$rightNoTranslucents = null;
@@ -432,6 +462,7 @@ public abstract class MixinRenderTargets implements PerEyeRenderTargetHooks.EyeA
         catch (Throwable dt) { LOGGER.warn("[stereo] right noTranslucents destroy during drop failed; GL texture leaked", dt); }
         try { if (stereoscopic$rightNoHand != null) stereoscopic$rightNoHand.destroy(); }
         catch (Throwable dt) { LOGGER.warn("[stereo] right noHand destroy during drop failed; GL texture leaked", dt); }
+        stereoscopic$unlinkDepthTwins();
         stereoscopic$leftNoTranslucents = null;
         stereoscopic$leftNoHand = null;
         stereoscopic$rightNoTranslucents = null;

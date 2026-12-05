@@ -1,6 +1,7 @@
 package com.mitchellmarx.stereoscopic.compat.iris;
 
 import com.gtnewhorizons.angelica.config.AngelicaConfig;
+import net.coderbot.iris.rendertarget.DepthTexture;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -41,6 +42,11 @@ public final class PerEyeRenderTargetHooks {
          * input unchanged when the id isn't a tracked bank texture or banking is disabled.
          */
         int stereoscopic$resolveActiveEyeTexId(int referenceTexId);
+    }
+
+    /** Implemented by {@code MixinDepthTexture_PerEye}; null unlinks. */
+    public interface EyeAwareDepthTexture {
+        void stereoscopic$setRightTwin(DepthTexture twin);
     }
 
     public static void registerActiveTargets(EyeAwareRenderTargets rt) {
