@@ -1,6 +1,6 @@
 package com.mitchellmarx.stereoscopic.mixin.iris;
 
-import com.gtnewhorizons.angelica.glsm.GLStateManager;
+import com.gtnewhorizons.angelica.glsm.GLSMMatrices;
 import com.mitchellmarx.stereoscopic.core.StereoState;
 import net.coderbot.iris.pipeline.HandRenderer;
 import org.lwjgl.BufferUtils;
@@ -30,7 +30,7 @@ public abstract class MixinHandRenderer_StereoDepth {
         method = "setupGlState",
         at = @At(
             value = "INVOKE",
-            target = "Lcom/gtnewhorizons/angelica/glsm/GLStateManager;glLoadIdentity()V",
+            target = "Lcom/gtnewhorizons/angelica/glsm/GLSMMatrices;glLoadIdentity()V",
             ordinal = 1,
             shift = At.Shift.AFTER
         )
@@ -39,7 +39,7 @@ public abstract class MixinHandRenderer_StereoDepth {
         if (!StereoState.INSTANCE.isActive()) return;
         final float dx = StereoState.INSTANCE.getEyeOffset();
         if (dx != 0f) {
-            GLStateManager.glTranslatef(dx, 0f, 0f);
+            GLSMMatrices.glTranslatef(dx, 0f, 0f);
         }
     }
 
@@ -69,6 +69,6 @@ public abstract class MixinHandRenderer_StereoDepth {
             0f, 0f, 0f, 1f,
         });
         aspect.flip();
-        GLStateManager.glMultMatrix(aspect);
+        GLSMMatrices.glMultMatrix(aspect);
     }
 }

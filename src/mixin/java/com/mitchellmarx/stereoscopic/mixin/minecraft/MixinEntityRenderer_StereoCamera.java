@@ -1,6 +1,6 @@
 package com.mitchellmarx.stereoscopic.mixin.minecraft;
 
-import com.gtnewhorizons.angelica.glsm.GLStateManager;
+import com.gtnewhorizons.angelica.glsm.GLSMMatrices;
 import com.mitchellmarx.stereoscopic.config.StereoConfig;
 import com.mitchellmarx.stereoscopic.core.StereoState;
 import net.minecraft.client.renderer.EntityRenderer;
@@ -74,7 +74,7 @@ public abstract class MixinEntityRenderer_StereoCamera {
                 0f, 0f, 0f, 1f,
             });
             aspect.flip();
-            GLStateManager.glMultMatrix(aspect);
+            GLSMMatrices.glMultMatrix(aspect);
         }
 
         final float dx = StereoState.INSTANCE.getEyeOffset();
@@ -91,7 +91,7 @@ public abstract class MixinEntityRenderer_StereoCamera {
             0f,    0f, 0f, 1f,
         });
         m.flip();
-        GLStateManager.glMultMatrix(m);
+        GLSMMatrices.glMultMatrix(m);
     }
 
     /**
@@ -123,7 +123,7 @@ public abstract class MixinEntityRenderer_StereoCamera {
             0f, 0f, 0f, 1f,
         });
         aspect.flip();
-        GLStateManager.glMultMatrix(aspect);
+        GLSMMatrices.glMultMatrix(aspect);
     }
 
     /**
@@ -145,7 +145,7 @@ public abstract class MixinEntityRenderer_StereoCamera {
         float dx = StereoState.INSTANCE.getEyeOffset();
         if (dx == 0f) return;
         // Defensively re-set matrix mode; vanilla left it on GL_MODELVIEW but mods can perturb.
-        GLStateManager.glMatrixMode(GL11.GL_MODELVIEW);
-        GLStateManager.glTranslatef(dx, 0f, 0f);
+        GLSMMatrices.glMatrixMode(GL11.GL_MODELVIEW);
+        GLSMMatrices.glTranslatef(dx, 0f, 0f);
     }
 }
