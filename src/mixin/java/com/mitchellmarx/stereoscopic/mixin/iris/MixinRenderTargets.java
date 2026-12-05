@@ -4,6 +4,7 @@ import com.mitchellmarx.stereoscopic.compat.iris.PerEyeRenderTargetHooks;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import net.coderbot.iris.gl.framebuffer.GlFramebuffer;
+import com.gtnewhorizons.angelica.glsm.RenderSystem;
 import com.gtnewhorizons.angelica.glsm.texture.DepthBufferFormat;
 import com.gtnewhorizons.angelica.glsm.texture.InternalTextureFormat;
 import net.coderbot.iris.rendertarget.DepthTexture;
@@ -161,8 +162,7 @@ public abstract class MixinRenderTargets implements PerEyeRenderTargetHooks.EyeA
         // whichever bank the FBs point at when it fires — a never-cleared RIGHT-bank temporal
         // buffer (TAA history, cloud accumulation) feeds garbage into the pack's temporal blend
         // forever. Clear both textures now.
-        stereoscopic$clearTexture(mirror.getMainTexture());
-        stereoscopic$clearTexture(mirror.getAltTexture());
+        stereoscopic$clearTarget(mirror);
         final int packed = i << 1;
         stereoscopic$reverseMap.put(targets[i].getMainTexture(), packed);
         stereoscopic$reverseMap.put(targets[i].getAltTexture(),  packed | 1);
@@ -170,10 +170,36 @@ public abstract class MixinRenderTargets implements PerEyeRenderTargetHooks.EyeA
         stereoscopic$reverseMap.put(mirror.getAltTexture(),      packed | 1);
     }
 
-    /** Clear one color texture to transparent black via a throwaway FBO. Raw GL with the prior
-     *  draw-FB binding and scissor state restored, so GLStateManager's cache stays valid. */
+    /** Clear both textures of a RIGHT-bank target to zero. */
     @Unique
-    private static void stereoscopic$clearTexture(int texId) {
+    private static void stereoscopic$clearTarget(RenderTarget rt) {
+        if (RenderSystem.supportsClearTexture()) {
+            // Backend-aware: glClearTexImage on the GL backends, a native zeroing copy pass on
+            // SDL GPU. No framebuffer or scissor state is touched.
+            final AccessorRenderTarget acc = (AccessorRenderTarget) (Object) rt;
+            final int format = acc.stereoscopic$getFormat().getGlFormat();
+            final int type = acc.stereoscopic$getType().getGlFormat();
+            stereoscopic$clearTexImage(rt.getMainTexture(), format, type);
+            stereoscopic$clearTexImage(rt.getAltTexture(), format, type);
+        } else {
+            // Pre-GL4.4 driver without ARB_clear_texture: only reachable on an OpenGL backend
+            // (SDL GPU reports a 4.6-equivalent context), so the raw-GL FBO path is safe here.
+            stereoscopic$clearTextureViaFbo(rt.getMainTexture());
+            stereoscopic$clearTextureViaFbo(rt.getAltTexture());
+        }
+    }
+
+    @Unique
+    private static void stereoscopic$clearTexImage(int texId, int format, int type) {
+        if (texId == 0) return;
+        RenderSystem.clearTexImage(texId, GL11.GL_TEXTURE_2D, 0, format, type);
+    }
+
+    /** Fallback: clear one color texture to transparent black via a throwaway FBO. Raw GL with
+     *  the prior draw-FB binding and scissor state restored, so GLStateManager's cache stays
+     *  valid. OpenGL backends only. */
+    @Unique
+    private static void stereoscopic$clearTextureViaFbo(int texId) {
         if (texId == 0) return;
         final int prevDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         final boolean wasScissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
@@ -326,8 +352,7 @@ public abstract class MixinRenderTargets implements PerEyeRenderTargetHooks.EyeA
                     ((AccessorRenderTarget) (Object) rt).stereoscopic$resize(
                         packDirectives.getTextureScaleOverride(i, newWidth, newHeight));
                     // Resized storage is undefined, same as a fresh mirror — clear it.
-                    stereoscopic$clearTexture(rt.getMainTexture());
-                    stereoscopic$clearTexture(rt.getAltTexture());
+                    stereoscopic$clearTarget(rt);
                 }
             }
 
