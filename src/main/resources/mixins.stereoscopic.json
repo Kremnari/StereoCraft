@@ -11,6 +11,7 @@
     "iris.AccessorGlFramebuffer",
     "iris.AccessorRenderTarget",
     "iris.MixinCameraUniforms_PerEye",
+    "iris.MixinDeferredWorldRenderingPipeline_NoParityFlip",
     "iris.MixinDeferredWorldRenderingPipeline_ShadowSkip",
     "iris.MixinDHCompat",
     "iris.MixinFinalPassRenderer",
