@@ -135,6 +135,13 @@ public final class CursorPresentThread {
 
     private static synchronized void ensureReflectionInitialized() {
         if (reflectionInitialized) return;
+        // Everything below resolves Win32 entry points (opengl32/gdi32/user32, SDL3.dll); off
+        // Windows it can only fail. Mark it done-and-unavailable quietly; ensureStarted() has
+        // already logged the one "async cursor disabled" line.
+        if (!isSupportedPlatform()) {
+            reflectionInitialized = true;
+            return;
+        }
         try {
             final Class<?> gl32 = loadLwjgl3("org.lwjgl.opengl.GL32");
             REAL_GL32_glClientWaitSync = gl32.getMethod("glClientWaitSync", long.class, int.class, long.class);
