@@ -20,12 +20,12 @@ public class StereoState {
     private boolean inGuiPass = false;
 
     // While true, GuiScreen.drawScreen is rendering ONCE into the full-size scratch FB
-    // (MixinEntityRenderer_Stereo.stereoDrawScreen). MixinGLStateManager_StereoRemap uses it to
+    // (MixinEntityRenderer_Stereo.stereoDrawScreen). StereoGlRemap uses it to
     // double scissor X/width in SBS_FULL, where the half-width GUI layout is stretched 2× across
     // the scratch but callers build scissor rects as GUI coords × scaleFactor.
     private boolean inScratchGuiDraw = false;
 
-    // While true, MixinGLStateManager_StereoRemap intercepts viewport-reset calls (those
+    // While true, StereoGlRemap intercepts viewport-reset calls (those
     // targeting the full main framebuffer dimensions) and remaps them to the current eye
     // viewport. Set by MixinEntityRenderer_Stereo around each renderWorld eye pass.
     private boolean inWorldPass = false;
