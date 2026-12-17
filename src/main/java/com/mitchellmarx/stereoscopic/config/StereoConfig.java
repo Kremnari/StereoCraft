@@ -29,7 +29,6 @@ public final class StereoConfig {
     public static volatile float           stereoConvergence   = 4.0f;
     public static volatile boolean         stereoSwapEyes      = false;
     public static volatile boolean         fullSbsGuiScissorFix   = true;
-    public static volatile boolean         worldPassViewportRemap = true;
 
     private static Configuration config;
 
@@ -74,9 +73,6 @@ public final class StereoConfig {
             "SBS_FULL: double GUI scissor X/width so clipped GUI panels (quest book, GuideNH, "
             + "Thaumonomicon, GT scanners) aren't cut off at half width. Default true.").getBoolean();
 
-        worldPassViewportRemap = config.get("compat", "worldPassViewportRemap", true,
-            "Remap full-screen viewport resets during each eye's world pass to that eye's half. "
-            + "Disable to compare world rendering with/without it. Default true.").getBoolean();
     }
 
     public static void save() {
