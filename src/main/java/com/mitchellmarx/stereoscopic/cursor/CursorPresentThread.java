@@ -418,11 +418,12 @@ public final class CursorPresentThread {
     }
 
     public static synchronized void stop() {
-        final CursorPresentThread it = INSTANCE;
-        if (it == null) return;
         // Restore SDL cursor visibility — SDL_HideCursor is persistent process state, so a stop()
         // mid-session (stereo toggled off) without this would leave the OS cursor invisible.
-        setCursorHidden(false);
+        // Before the INSTANCE check: off Windows there is no thread but the cursor may be hidden.
+        if (osCursorHiddenByUs) setCursorHidden(false);
+        final CursorPresentThread it = INSTANCE;
+        if (it == null) return;
         // Release ClipCursor confinement before tearing down. Without this, the OS clip stays
         // applied until the window loses focus — trapping the cursor inside MC's client rect
         // even after stereo is disabled.
@@ -484,6 +485,10 @@ public final class CursorPresentThread {
      * SDL's own {@code SDL_HideCursor} / {@code SDL_ShowCursor} via {@code SDL3.dll} directly.
      */
     public static void setCursorHidden(boolean hidden) {
+        if (!isSupportedPlatform()) {
+            setSdlCursorHidden(hidden);
+            return;
+        }
         ensureCursorReflectionInitialized();
         if (!cursorReflectionOk || JNI_invokeZ_singleArg == null) return;
         final long pfn = hidden ? PFN_SDL_HideCursor : PFN_SDL_ShowCursor;
@@ -496,6 +501,37 @@ public final class CursorPresentThread {
             } catch (Throwable t) {
                 LOGGER.warn("SDL_{}Cursor() failed.", hidden ? "Hide" : "Show", t);
             }
+        }
+    }
+
+    private static Method SDL_HideCursor;
+    private static Method SDL_ShowCursor;
+    private static boolean sdlCursorLookupDone = false;
+
+    /**
+     * Off Windows there is no present thread or Win32 handle; hide the OS cursor through
+     * lwjgl's SDL3 bindings (the same SDL that lwjgl3ify drives). Must run on the main thread,
+     * which owns SDL's video subsystem; StereoCursor.update() is called from the render frame.
+     */
+    private static synchronized void setSdlCursorHidden(boolean hidden) {
+        if (hidden == osCursorHiddenByUs) return;
+        if (!sdlCursorLookupDone) {
+            sdlCursorLookupDone = true;
+            try {
+                final Class<?> sdlMouse = loadLwjgl3("org.lwjgl.sdl.SDLMouse");
+                SDL_HideCursor = sdlMouse.getMethod("SDL_HideCursor");
+                SDL_ShowCursor = sdlMouse.getMethod("SDL_ShowCursor");
+            } catch (Throwable t) {
+                LOGGER.warn("SDL cursor functions unavailable; OS cursor will stay visible in stereo+GUI.", t);
+            }
+        }
+        final Method m = hidden ? SDL_HideCursor : SDL_ShowCursor;
+        if (m == null) return;
+        try {
+            m.invoke(null);
+            osCursorHiddenByUs = hidden;
+        } catch (Throwable t) {
+            LOGGER.warn("SDL_{}Cursor() failed.", hidden ? "Hide" : "Show", t);
         }
     }
 

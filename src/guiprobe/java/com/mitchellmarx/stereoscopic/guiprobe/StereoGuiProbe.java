@@ -45,6 +45,8 @@ import java.util.List;
  *   call &lt;class&gt; &lt;static&gt; [m...]  call a static no-arg method, then no-arg methods on its result
  *   close                         close the current screen
  *   wait &lt;ticks&gt;
+ *   mouse &lt;x&gt; &lt;y&gt;               warp the cursor (window pixels, LWJGL bottom-up Y) and log
+ *                                 where Mouse then reports it (whether the warp took)
  *   shot &lt;name&gt;                  screenshot to screenshots/guiprobe/&lt;run&gt;/&lt;name&gt;.png
  *   for mode A B C ... end        repeat the block per mode; ${mode} is substituted
  *   quit                          shut the game down
@@ -216,6 +218,14 @@ public final class StereoGuiProbe {
                 mc.displayGuiScreen(null);
                 note("close");
                 return;
+            case "mouse": {
+                final int x = Integer.parseInt(a[1]), y = Integer.parseInt(a[2]);
+                org.lwjgl.input.Mouse.setCursorPosition(x, y);
+                wait = 2;
+                note("mouse " + x + "," + y + " -> reported " + org.lwjgl.input.Mouse.getX() + "," + org.lwjgl.input.Mouse.getY()
+                    + " (re-read next shot)");
+                return;
+            }
             case "wait":
                 wait = Integer.parseInt(a[1]);
                 return;
@@ -263,6 +273,7 @@ public final class StereoGuiProbe {
             metric = " (metric failed: " + ex + ")";
         }
         note("shot " + name + " mode=" + StereoConfig.stereoscopicMode
+            + " mouse=" + org.lwjgl.input.Mouse.getX() + "," + org.lwjgl.input.Mouse.getY()
             + " screen=" + (mc.currentScreen == null ? "none" : mc.currentScreen.getClass().getSimpleName())
             + (f.isFile() ? "" : " MISSING") + metric);
     }

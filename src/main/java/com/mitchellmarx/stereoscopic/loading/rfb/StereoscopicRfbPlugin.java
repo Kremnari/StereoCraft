@@ -20,8 +20,15 @@ public class StereoscopicRfbPlugin implements RfbPlugin {
         }
 
         final boolean isObf = RetroFuturaBootstrap.API.launchClassLoader().findClassMetadata("net.minecraft.world.World") == null;
+        // -Dstereoscopic.mouseRedirect=false turns off the Mouse call-site rewrite (StereoMouse).
+        if ("false".equalsIgnoreCase(System.getProperty("stereoscopic.mouseRedirect"))) {
+            return new RfbClassTransformer[] {
+                new RFBIsbrhTessellatorAbuseTransformer(isObf)
+            };
+        }
         return new RfbClassTransformer[] {
-            new RFBIsbrhTessellatorAbuseTransformer(isObf)
+            new RFBIsbrhTessellatorAbuseTransformer(isObf),
+            new RFBMouseRedirectTransformer()
         };
     }
 }

@@ -41,6 +41,11 @@ for mode OFF SBS_HALF SBS_FULL
   open net.minecraft.client.gui.inventory.GuiInventory player
   wait 40
   shot ${mode}_inventory_nei
+
+  # Hover test: warp the cursor over the left eye's inventory area (tooltips, NEI hover).
+  mouse 900 600
+  wait 20
+  shot ${mode}_inventory_hover
 end
 
 close
