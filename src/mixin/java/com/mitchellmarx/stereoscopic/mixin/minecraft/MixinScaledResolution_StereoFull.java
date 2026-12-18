@@ -12,7 +12,15 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * SBS_FULL GUI layout width. In FULL mode each eye shows the WHOLE GUI proportioned for its
+ * SBS_FULL GUI layout width, for code running at the window's width.
+ *
+ * <p>Since the eye-sized logical display ({@link StereoDisplay}) GUI, HUD and input already see
+ * one eye's {@code displayWidth} and get the per-eye layout without this. It still halves inside
+ * the world pass, which runs at the window's width, so world-pass code that builds a
+ * {@code ScaledResolution} keeps the per-eye width. The rest of this note describes the
+ * pipeline before the logical display.
+ *
+ * <p>Original note: SBS_FULL GUI layout width. In FULL mode each eye shows the WHOLE GUI proportioned for its
  * half-width ({@code (W/2)/H}) region — versus HALF, where the GUI is laid out at full width and
  * squeezed 2:1 into each half (a 3D TV stretches it back). So in FULL the GUI's logical width
  * must be halved: everything laid out against {@link ScaledResolution#getScaledWidth()} — screen

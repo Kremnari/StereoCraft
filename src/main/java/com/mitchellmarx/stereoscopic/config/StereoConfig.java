@@ -28,7 +28,6 @@ public final class StereoConfig {
     public static volatile float           stereoIpd           = 0.064f;
     public static volatile float           stereoConvergence   = 4.0f;
     public static volatile boolean         stereoSwapEyes      = false;
-    public static volatile boolean         fullSbsGuiScissorFix   = true;
     /** Diagnostic only, never loaded or saved: frames left to log the stereo projection for. */
     public static volatile float           debugMatrixFrames   = 0f;
 
@@ -70,10 +69,6 @@ public final class StereoConfig {
             "Swap which eye-render goes to which physical eye. Toggle if depth looks inverted "
             + "(world appears behind the screen when it should pop out) on your SBS display / "
             + "VR passthrough setup. Default false.").getBoolean();
-
-        fullSbsGuiScissorFix = config.get("compat", "fullSbsGuiScissorFix", true,
-            "SBS_FULL: double GUI scissor X/width so clipped GUI panels (quest book, GuideNH, "
-            + "Thaumonomicon, GT scanners) aren't cut off at half width. Default true.").getBoolean();
 
     }
 

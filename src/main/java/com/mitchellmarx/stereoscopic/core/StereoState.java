@@ -16,18 +16,12 @@ public class StereoState {
 
     // Marks a per-eye GUI pass and records its eye viewport. Set by MixinEntityRenderer_Stereo
     // around each drawScreen blit / renderGameOverlay / Post-event eye pass. No hook reads it to
-    // remap scissor; the only scissor remap is the FULL one keyed on inScratchGuiDraw below.
+    // remap scissor: SBS_FULL's eye-sized logical display (StereoDisplay) makes GUI scissor
+    // rects correct as built.
     private boolean inGuiPass = false;
 
-    // While true, GuiScreen.drawScreen is rendering ONCE into the full-size scratch FB
-    // (MixinEntityRenderer_Stereo.stereoDrawScreen). StereoGlRemap uses it to
-    // double scissor X/width in SBS_FULL, where the half-width GUI layout is stretched 2× across
-    // the scratch but callers build scissor rects as GUI coords × scaleFactor.
-    private boolean inScratchGuiDraw = false;
-
-    // While true, StereoGlRemap intercepts viewport-reset calls (those
-    // targeting the full main framebuffer dimensions) and remaps them to the current eye
-    // viewport. Set by MixinEntityRenderer_Stereo around each renderWorld eye pass.
+    // True during each eye's renderWorld pass (MixinEntityRenderer_Stereo). Read by the
+    // per-eye projection, uniform and DH hooks.
     private boolean inWorldPass = false;
 
     private int eyeVpX = 0;
@@ -51,8 +45,6 @@ public class StereoState {
     public int eyeVpW() { return eyeVpW; }
     public int eyeVpH() { return eyeVpH; }
 
-    public void setInScratchGuiDraw(boolean v) { inScratchGuiDraw = v; }
-    public boolean isInScratchGuiDraw() { return inScratchGuiDraw; }
 
     public void enterWorldPass(int x, int y, int w, int h) {
         inWorldPass = true;

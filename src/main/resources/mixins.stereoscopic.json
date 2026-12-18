@@ -7,9 +7,6 @@
   "mixins": [],
   "client": [
     "angelica.MixinHUDCaching_Stereo",
-    "angelica.MixinLwjgl2GLRenderBackend_StereoRemap",
-    "angelica.MixinLwjgl3GLRenderBackend_StereoRemap",
-    "angelica.MixinSDLGPURenderBackend_StereoRemap",
     "iris.AccessorGlFramebuffer",
     "iris.AccessorGlResource",
     "iris.AccessorRenderTarget",

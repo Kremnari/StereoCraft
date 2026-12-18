@@ -273,8 +273,9 @@ public abstract class MixinEntityRenderer_Stereo {
         final Framebuffer realMainFb = mc.getFramebuffer();
         // SBS_FULL logical display: the screen is laid out for one eye (displayWidth is the eye's
         // width), so it is drawn into an eye-sized scratch and blitted 1:1 into each half. Scissor
-        // rects mods build from displayWidth or scaleFactor then land where they mean to, with no
-        // remap. Otherwise (SBS_HALF) the window-sized scratch is squished into each half.
+        // rects mods build from displayWidth or scaleFactor then land where they mean to. SBS_HALF
+        // lays out at the window's width, so its window-sized scratch is squished into each half
+        // and its scissor rects already match.
         final boolean eyeSized = StereoDisplay.isLogical();
         if (eyeSized) {
             PerEyeScratchFb.ensureGuiSized(mc.displayWidth, mc.displayHeight);
@@ -295,12 +296,8 @@ public abstract class MixinEntityRenderer_Stereo {
             // lighting enabled and HUD render can leave glColor in arbitrary state.
             RenderHelper.disableStandardItemLighting();
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            // Lets StereoGlRemap (backend mixins) widen GUI scissor rects in SBS_FULL without the
-            // logical display. With it the eye-sized scratch needs no remap.
-            StereoState.INSTANCE.setInScratchGuiDraw(!eyeSized);
             screen.drawScreen(mouseX, mouseY, partialTicks);
         } finally {
-            StereoState.INSTANCE.setInScratchGuiDraw(false);
             PerEyeScratchFb.setActive(false);
         }
 
