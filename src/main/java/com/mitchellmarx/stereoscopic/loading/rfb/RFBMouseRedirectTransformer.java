@@ -35,6 +35,9 @@ public class RFBMouseRedirectTransformer implements RfbClassTransformer {
     public boolean shouldTransformClass(@NotNull ExtensibleClassLoader classLoader,
         @NotNull RfbClassTransformer.Context context, @Nullable Manifest manifest, @NotNull String className,
         @NotNull ClassNodeHandle classNode) {
+        // Game and mod classes load through LaunchClassLoader. Skipping the system loader keeps this
+        // out of bootstrap, where touching log4j re-entered class loading and overflowed the stack.
+        if (context == RfbClassTransformer.Context.SYSTEM) return false;
         if (!classNode.isPresent() || MouseRedirectTransformer.isExcluded(className)) return false;
         return MouseRedirectTransformer.mayReferenceMouse(classNode.getOriginalBytes());
     }

@@ -23,7 +23,10 @@ import java.nio.charset.StandardCharsets;
  */
 public final class MouseRedirectTransformer {
 
-    private static final Logger LOGGER = LogManager.getLogger("StereoscopicMouseRedirect");
+    /** Lazy, so loading this class during class transformation does not start log4j. */
+    private static final class Log {
+        static final Logger LOGGER = LogManager.getLogger("StereoscopicMouseRedirect");
+    }
 
     static final String TARGET = "com/mitchellmarx/stereoscopic/cursor/StereoMouse";
     private static final String MOUSE = "org/lwjgl/input/Mouse";
@@ -33,6 +36,7 @@ public final class MouseRedirectTransformer {
     private static final String[] EXCLUDED_PREFIXES = {
         "org.lwjgl.", "org.lwjglx.", "me.eigenraven.lwjgl3ify.", "java.", "javax.", "jdk.", "sun.",
         "com.gtnewhorizons.retrofuturabootstrap.", "com.mitchellmarx.stereoscopic.cursor.",
+        "org.apache.logging.", "org.objectweb.asm.", "org.spongepowered.",
     };
 
     private static boolean loggedFirst = false;
@@ -89,9 +93,9 @@ public final class MouseRedirectTransformer {
         }
         if (count > 0 && !loggedFirst) {
             loggedFirst = true;
-            LOGGER.info("Mouse position calls redirected to StereoMouse (first: {}, {} sites)", cn.name, count);
+            Log.LOGGER.info("Mouse position calls redirected to StereoMouse (first: {}, {} sites)", cn.name, count);
         } else if (count > 0) {
-            LOGGER.debug("Redirected {} Mouse call sites in {}", count, cn.name);
+            Log.LOGGER.debug("Redirected {} Mouse call sites in {}", count, cn.name);
         }
         return count > 0;
     }
