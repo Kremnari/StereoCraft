@@ -70,15 +70,6 @@ tasks.named<JavaCompile>(selftest.compileJavaTaskName) {
     // the Java 25 dev client, so no downgrade step is needed.
     javaCompiler.set(tasks.named<JavaCompile>("compileJava").flatMap { it.javaCompiler })
 }
-// GUI probe (src/guiprobe): a dev-only second @Mod for a real modpack
-// instance. It must be reobfuscated like the main mod, so it is compiled into
-// the main jar, and only when building with -Pstereoscopic.guiprobe; normal
-// builds never contain it. Inert at runtime without
-// -Dstereoscopic.guiprobe=<script> (see guiprobe/gtnh-gui-matrix.txt).
-if (project.hasProperty("stereoscopic.guiprobe")) {
-    sourceSets.main.get().java.srcDir("src/guiprobe/java")
-}
-
 if (project.hasProperty("stereoscopic.selftest")) {
     tasks.matching { it.name == "runClient25" }.configureEach {
         val run = this as JavaExec

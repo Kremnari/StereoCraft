@@ -1,9 +1,12 @@
 # StereoCraft GUI probe: GTNH 2.9.2 regression matrix.
-# Run with -Dstereoscopic.guiprobe=<absolute path to this file>.
+# Run with guiprobe/run-probe.sh (GUI Probe, a separate mod).
+use stereo com.mitchellmarx.stereoscopic.config.StereoConfig
 world stereo-guiprobe
 wait 200
 
 for mode OFF SBS_HALF SBS_FULL
+  set stereo.stereoscopicMode ${mode}
+  wait 10
   # In-game HUD (JourneyMap minimap, hotbar).
   close
   hud on

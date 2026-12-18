@@ -1,6 +1,7 @@
-# Block-entity per-eye check in a copy of the user's world (saves/stereo-scene), at the drawer
+# Block-entity per-eye check in the user's "Go Time" world, at the drawer
 # wall / iron chest base. Fixed time and weather; 8 view directions; shaders on in both SBS modes,
 # then SBS_FULL with shaders off as the reference.
+use stereo com.mitchellmarx.stereoscopic.config.StereoConfig
 world Go Time
 cmd difficulty 0
 cmd gamerule doDaylightCycle false
@@ -10,7 +11,8 @@ hud on
 shaders on
 wait 200
 for mode SBS_HALF SBS_FULL
-mode ${mode}
+set stereo.stereoscopicMode ${mode}
+wait 10
 look 0 12
 wait 30
 shot sh_${mode}_y0
@@ -37,7 +39,8 @@ wait 30
 shot sh_${mode}_y315
 end
 shaders off
-mode SBS_FULL
+set stereo.stereoscopicMode SBS_FULL
+wait 10
 wait 100
 look 0 12
 wait 30

@@ -1,5 +1,6 @@
 # Which part of the eye camera does the shaders block-entity path miss? Drawer wall view (yaw 90),
 # SBS_FULL, shaders on. Varies the convergence shear and the eye translate (IPD) independently.
+use stereo com.mitchellmarx.stereoscopic.config.StereoConfig
 world Go Time
 cmd difficulty 0
 cmd gamerule doDaylightCycle false
@@ -7,20 +8,21 @@ cmd time set 6000
 cmd weather clear 100000
 hud on
 shaders on
-mode SBS_FULL
+set stereo.stereoscopicMode SBS_FULL
+wait 10
 look 90 12
 wait 200
 shot a_default
-set stereoConvergence 0
+set stereo.stereoConvergence 0
 wait 40
 shot b_noshear
-set stereoIpd 0.3
+set stereo.stereoIpd 0.3
 wait 40
 shot c_bigipd_noshear
-set stereoConvergence 4
+set stereo.stereoConvergence 4
 wait 40
 shot d_bigipd_shear
-set stereoConvergence 1000
+set stereo.stereoConvergence 1000
 wait 40
 shot e_bigipd_farconv
 quit

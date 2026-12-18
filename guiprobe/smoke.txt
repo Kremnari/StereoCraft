@@ -1,7 +1,9 @@
 # Quick check of the probe pipeline: load the world, one HUD shot per stereo mode, quit.
+use stereo com.mitchellmarx.stereoscopic.config.StereoConfig
 world stereo-guiprobe
 for mode OFF SBS_HALF SBS_FULL
-mode ${mode}
+set stereo.stereoscopicMode ${mode}
+wait 10
 hud on
 wait 40
 shot ${mode}_hud

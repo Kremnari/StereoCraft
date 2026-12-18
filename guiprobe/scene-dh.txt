@@ -1,18 +1,20 @@
 # Verify the DH-present path of MixinDHCompat: dhProjection gets exactly 1x shear on a private
 # copy, main terrain projection stays 1x. Uses the real "Go Time" world (user-approved).
+use stereo com.mitchellmarx.stereoscopic.config.StereoConfig
 world Go Time
 cmd difficulty 0
 cmd gamerule doDaylightCycle false
 cmd time set 6000
 cmd weather clear 100000
 shaders on
-mode SBS_FULL
+set stereo.stereoscopicMode SBS_FULL
+wait 10
 look 90 12
 # Give DH time to build LODs around the player.
 wait 1800
-set debugMatrixFrames 1
+set stereo.debugMatrixFrames 1
 wait 2
-set debugMatrixFrames 0
+set stereo.debugMatrixFrames 0
 shot dh_full_y90
 look 0 -2
 wait 60
@@ -23,12 +25,14 @@ shot dh_full_far180
 look 270 -2
 wait 60
 shot dh_full_far270
-mode SBS_HALF
+set stereo.stereoscopicMode SBS_HALF
+wait 10
 look 0 -2
 wait 40
 shot dh_half_far0
 shaders off
-mode SBS_FULL
+set stereo.stereoscopicMode SBS_FULL
+wait 10
 look 0 -2
 wait 200
 shot dh_off_full_far0
