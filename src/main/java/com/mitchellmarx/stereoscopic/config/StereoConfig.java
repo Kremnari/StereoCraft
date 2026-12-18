@@ -29,6 +29,8 @@ public final class StereoConfig {
     public static volatile float           stereoConvergence   = 4.0f;
     public static volatile boolean         stereoSwapEyes      = false;
     public static volatile boolean         fullSbsGuiScissorFix   = true;
+    /** Diagnostic only, never loaded or saved: frames left to log the stereo projection for. */
+    public static volatile float           debugMatrixFrames   = 0f;
 
     private static Configuration config;
 

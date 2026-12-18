@@ -35,6 +35,7 @@
     "minecraft.MixinMinecraft_StereoAchievement",
     "minecraft.MixinMinecraft_StereoScratchFb",
     "minecraft.MixinScaledResolution_StereoFull",
+    "sodium.MixinCeleritasWorldRenderer_DebugMatrices",
     "sodium.MixinRenderGlobal_StereoChunkSkip",
     "sodium.MixinSodiumGameOptionPages_StereoToggle",
     "sodium.MixinViewport"

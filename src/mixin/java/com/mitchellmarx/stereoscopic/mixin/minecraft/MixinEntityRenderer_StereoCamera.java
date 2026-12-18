@@ -92,6 +92,12 @@ public abstract class MixinEntityRenderer_StereoCamera {
         });
         m.flip();
         GLSMMatrices.glMultMatrix(m);
+        if (StereoConfig.debugMatrixFrames > 0f) {
+            final org.joml.Matrix4f p = GLSMMatrices.getProjectionMatrix();
+            org.apache.logging.log4j.LogManager.getLogger("StereoscopicDebug").info(
+                "shear inject eye={} pass={} dx={} shear={} -> GL proj m00={} m20={} (expect m20={})",
+                StereoState.INSTANCE.getCurrentEye(), pass, dx, shear, p.m00(), p.m20(), p.m00() * shear);
+        }
     }
 
     /**
