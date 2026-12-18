@@ -1,0 +1,20 @@
+# Verify the DH projection shear fix: drawer view, shaders on, default IPD/convergence.
+world Go Time
+cmd time set 6000
+cmd weather clear 100000
+shaders on
+mode SBS_FULL
+look 90 12
+wait 200
+set debugMatrixFrames 1
+wait 2
+set debugMatrixFrames 0
+shot v_full_y90
+look 248.8 19.5
+wait 40
+shot v_full_chest
+mode SBS_HALF
+look 90 12
+wait 40
+shot v_half_y90
+quit

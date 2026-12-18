@@ -1,0 +1,66 @@
+# Block-entity per-eye check in a copy of the user's world (saves/stereo-scene), at the drawer
+# wall / iron chest base. Fixed time and weather; 8 view directions; shaders on in both SBS modes,
+# then SBS_FULL with shaders off as the reference.
+world Go Time
+cmd difficulty 0
+cmd gamerule doDaylightCycle false
+cmd time set 6000
+cmd weather clear 100000
+hud on
+shaders on
+wait 200
+for mode SBS_HALF SBS_FULL
+mode ${mode}
+look 0 12
+wait 30
+shot sh_${mode}_y0
+look 45 12
+wait 30
+shot sh_${mode}_y45
+look 90 12
+wait 30
+shot sh_${mode}_y90
+look 135 12
+wait 30
+shot sh_${mode}_y135
+look 180 12
+wait 30
+shot sh_${mode}_y180
+look 225 12
+wait 30
+shot sh_${mode}_y225
+look 270 12
+wait 30
+shot sh_${mode}_y270
+look 315 12
+wait 30
+shot sh_${mode}_y315
+end
+shaders off
+mode SBS_FULL
+wait 100
+look 0 12
+wait 30
+shot ns_SBS_FULL_y0
+look 45 12
+wait 30
+shot ns_SBS_FULL_y45
+look 90 12
+wait 30
+shot ns_SBS_FULL_y90
+look 135 12
+wait 30
+shot ns_SBS_FULL_y135
+look 180 12
+wait 30
+shot ns_SBS_FULL_y180
+look 225 12
+wait 30
+shot ns_SBS_FULL_y225
+look 270 12
+wait 30
+shot ns_SBS_FULL_y270
+look 315 12
+wait 30
+shot ns_SBS_FULL_y315
+quit

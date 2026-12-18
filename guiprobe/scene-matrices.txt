@@ -1,0 +1,20 @@
+# Diagnostic: log the stereo shear at setupCameraTransform, the terrain chunk projection and the
+# block-entity GL projection, per eye, with shaders on and then off (see latest.log, StereoscopicDebug).
+world Go Time
+cmd time set 6000
+cmd weather clear 100000
+shaders on
+mode SBS_FULL
+look 90 12
+wait 200
+set debugMatrixFrames 1
+wait 2
+set debugMatrixFrames 0
+shot m_shaders
+shaders off
+wait 100
+set debugMatrixFrames 1
+wait 2
+set debugMatrixFrames 0
+shot m_noshaders
+quit

@@ -35,12 +35,21 @@ import java.util.List;
  * {@code -Dstereoscopic.guiprobe=<script>} (path absolute or relative to the game dir), or when
  * the game dir holds a one-shot {@value #TRIGGER} whose first line is the script path; the
  * probe deletes it on start, so a launcher that cannot pass JVM flags can still arm one run.
+ * A second line {@code headless} (written by {@code run-probe.sh --headless}, whose wrapper ran
+ * the game in a headless gamescope) makes the probe go fullscreen first, so the game takes the
+ * virtual output's size instead of its remembered window size.
  *
  * <p>Script: one command per line, {@code #} comments. Commands run from client ticks:
  * <pre>
  *   world &lt;folder&gt;              load the save, creating a creative superflat if missing
  *   mode OFF|SBS_HALF|SBS_FULL    set the stereo mode (not saved to the config)
  *   hud on|off                    gameSettings.hideGUI
+ *   fullscreen on|off             toggle fullscreen if it differs; undone at the end
+ *   shaders on|off                Angelica/Iris shaders (saved by Iris); restored at the end
+ *   cmd &lt;command&gt;                run a server command as the console (no cheats needed)
+ *   look &lt;yaw&gt; &lt;pitch&gt;           set the player's view angles
+ *   set &lt;field&gt; &lt;value&gt;          set a StereoConfig float/boolean field live (not saved);
+ *                                 every field set is put back at the end
  *   open &lt;class&gt; [parent|player] display a GuiScreen built by reflection
  *   call &lt;class&gt; &lt;static&gt; [m...]  call a static no-arg method, then no-arg methods on its result
  *   close                         close the current screen
@@ -72,6 +81,10 @@ public final class StereoGuiProbe {
     private final StringBuilder log = new StringBuilder();
     private StereoMode originalMode;
     private boolean done;
+    private static boolean headless;
+    private boolean fullscreenToggled;
+    private Boolean originalShaders;
+    private final java.util.Map<String, Object> originalConfig = new java.util.LinkedHashMap<>();
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent e) {
@@ -81,6 +94,7 @@ public final class StereoGuiProbe {
             try {
                 final List<String> lines = Files.readAllLines(trigger.toPath(), StandardCharsets.UTF_8);
                 script = lines.isEmpty() ? null : lines.get(0).trim();
+                headless = lines.size() > 1 && lines.get(1).trim().equals("headless");
             } catch (Exception ex) {
                 LOG.error("GUI probe: could not read {}", trigger, ex);
             }
@@ -140,6 +154,7 @@ public final class StereoGuiProbe {
             File f = new File(script);
             if (!f.isAbsolute()) f = new File(mc.mcDataDir, script);
             commands = expand(Files.readAllLines(f.toPath(), StandardCharsets.UTF_8));
+            if (headless) commands.add(0, "fullscreen on");
             note("script " + f + " (" + commands.size() + " commands), output " + outDir);
         } catch (Exception ex) {
             commands = new ArrayList<>();
@@ -180,7 +195,7 @@ public final class StereoGuiProbe {
         switch (a[0]) {
             case "world": {
                 if (mc.theWorld != null) { note("world: already in a world"); return; }
-                final String folder = a[1];
+                final String folder = line.substring("world".length()).trim();
                 final WorldSettings ws = new WorldSettings(0L, WorldSettings.GameType.CREATIVE, false, false, WorldType.FLAT);
                 ws.enableCommands();
                 mc.launchIntegratedServer(folder, folder, ws);
@@ -197,6 +212,58 @@ public final class StereoGuiProbe {
                 mc.gameSettings.hideGUI = !a[1].equals("on");
                 note("hud " + a[1]);
                 return;
+            case "fullscreen": {
+                final boolean want = a[1].equals("on");
+                if (mc.isFullScreen() != want) {
+                    mc.toggleFullscreen();
+                    fullscreenToggled = !fullscreenToggled;
+                    wait = 40;
+                }
+                note("fullscreen " + a[1] + " -> display " + mc.displayWidth + "x" + mc.displayHeight + " (settles before next command)");
+                return;
+            }
+            case "shaders": {
+                final boolean want = a[1].equals("on");
+                final boolean now = shadersEnabled();
+                if (originalShaders == null) originalShaders = now;
+                if (now != want) {
+                    setShaders(mc, want);
+                    wait = 100;
+                }
+                note("shaders " + a[1] + " (was " + (now ? "on" : "off") + ")");
+                return;
+            }
+            case "cmd": {
+                final net.minecraft.server.MinecraftServer server = net.minecraft.server.MinecraftServer.getServer();
+                if (server == null) { note("FAIL cmd: no integrated server"); return; }
+                final String c = line.substring(4).trim();
+                server.getCommandManager().executeCommand(server, c);
+                wait = 5;
+                note("cmd " + c);
+                return;
+            }
+            case "set": {
+                final java.lang.reflect.Field f = StereoConfig.class.getField(a[1]);
+                if (!originalConfig.containsKey(a[1])) originalConfig.put(a[1], f.get(null));
+                final Class<?> t = f.getType();
+                final Object v = t == float.class ? (Object) Float.parseFloat(a[2])
+                    : t == boolean.class ? (Object) Boolean.parseBoolean(a[2]) : null;
+                if (v == null) { note("FAIL set: unsupported type " + t); return; }
+                f.set(null, v);
+                wait = 10;
+                note("set " + a[1] + " " + v);
+                return;
+            }
+            case "look": {
+                final float yaw = Float.parseFloat(a[1]), pitch = Float.parseFloat(a[2]);
+                mc.thePlayer.rotationYaw = mc.thePlayer.prevRotationYaw = yaw;
+                mc.thePlayer.rotationPitch = mc.thePlayer.prevRotationPitch = pitch;
+                mc.thePlayer.rotationYawHead = mc.thePlayer.prevRotationYawHead = yaw;
+                wait = 10;
+                note("look " + yaw + " " + pitch + " at " + String.format("%.1f %.1f %.1f",
+                    mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ));
+                return;
+            }
             case "open": {
                 final GuiScreen screen = construct(mc, a[1], a.length > 2 ? a[2] : "none");
                 mc.displayGuiScreen(screen);
@@ -259,6 +326,23 @@ public final class StereoGuiProbe {
         return (GuiScreen) c.getConstructor().newInstance();
     }
 
+    private static boolean shadersEnabled() throws Exception {
+        final Class<?> iris = Class.forName("net.coderbot.iris.Iris");
+        final Object cfg = iris.getMethod("getIrisConfig").invoke(null);
+        return (Boolean) cfg.getClass().getMethod("areShadersEnabled").invoke(cfg);
+    }
+
+    private static void setShaders(Minecraft mc, boolean on) throws Exception {
+        final Class<?> iris = Class.forName("net.coderbot.iris.Iris");
+        for (Method m : iris.getMethods()) {
+            if (m.getName().equals("toggleShaders") && m.getParameterTypes().length == 2) {
+                m.invoke(null, mc, on);
+                return;
+            }
+        }
+        throw new NoSuchMethodException("Iris.toggleShaders(Minecraft, boolean)");
+    }
+
     private void shot(Minecraft mc, String name) {
         final String rel = "guiprobe/" + outDir.getName() + "/" + name + ".png";
         ScreenShotHelper.saveScreenshot(mc.mcDataDir, rel, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
@@ -272,7 +356,7 @@ public final class StereoGuiProbe {
         } catch (Exception ex) {
             metric = " (metric failed: " + ex + ")";
         }
-        note("shot " + name + " mode=" + StereoConfig.stereoscopicMode
+        note("shot " + name + " mode=" + StereoConfig.stereoscopicMode + " " + mc.displayWidth + "x" + mc.displayHeight
             + " mouse=" + org.lwjgl.input.Mouse.getX() + "," + org.lwjgl.input.Mouse.getY()
             + " screen=" + (mc.currentScreen == null ? "none" : mc.currentScreen.getClass().getSimpleName())
             + (f.isFile() ? "" : " MISSING") + metric);
@@ -310,6 +394,24 @@ public final class StereoGuiProbe {
         done = true;
         if (originalMode != null) StereoConfig.stereoscopicMode = originalMode;
         mc.gameSettings.hideGUI = false;
+        for (java.util.Map.Entry<String, Object> e : originalConfig.entrySet()) {
+            try {
+                StereoConfig.class.getField(e.getKey()).set(null, e.getValue());
+            } catch (Exception ex) {
+                note("FAIL restoring " + e.getKey() + ": " + ex);
+            }
+        }
+        if (originalShaders != null) {
+            try {
+                if (shadersEnabled() != originalShaders) setShaders(mc, originalShaders);
+            } catch (Exception ex) {
+                note("FAIL restoring shaders: " + ex);
+            }
+        }
+        if (fullscreenToggled) {
+            mc.toggleFullscreen();
+            fullscreenToggled = false;
+        }
         note("DONE");
     }
 }

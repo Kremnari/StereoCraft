@@ -1,0 +1,9 @@
+# Quick check of the probe pipeline: load the world, one HUD shot per stereo mode, quit.
+world stereo-guiprobe
+for mode OFF SBS_HALF SBS_FULL
+mode ${mode}
+hud on
+wait 40
+shot ${mode}_hud
+end
+quit
