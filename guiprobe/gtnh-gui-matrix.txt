@@ -1,0 +1,47 @@
+# StereoCraft GUI probe: GTNH 2.9.2 regression matrix.
+# Run with -Dstereoscopic.guiprobe=<absolute path to this file>.
+world stereo-guiprobe
+wait 200
+
+for mode OFF SBS_HALF SBS_FULL
+  # In-game HUD (JourneyMap minimap, hotbar).
+  close
+  hud on
+  wait 40
+  shot ${mode}_hud
+
+  # FML mod list: GuiScrollingList, scissor from displayWidth / scaledWidth.
+  open cpw.mods.fml.client.GuiModList parent
+  wait 40
+  shot ${mode}_modlist
+
+  # BetterQuesting home: scissor from GUI coords x scaleFactor.
+  open betterquesting.client.gui2.GuiHome parent
+  wait 60
+  shot ${mode}_bq_home
+
+  # GuideNH home page.
+  close
+  call com.hfstudio.guidenh.guide.internal.GuideScreen openHomePage
+  wait 60
+  shot ${mode}_guidenh
+
+  # Thaumonomicon.
+  open thaumcraft.client.gui.GuiResearchBrowser
+  wait 40
+  shot ${mode}_thaumonomicon
+
+  # JourneyMap fullscreen map.
+  close
+  call journeymap.client.ui.UIManager getInstance openFullscreenMap
+  wait 80
+  shot ${mode}_jm_fullscreen
+
+  # Player inventory with the NEI overlay.
+  open net.minecraft.client.gui.inventory.GuiInventory player
+  wait 40
+  shot ${mode}_inventory_nei
+end
+
+close
+quit
