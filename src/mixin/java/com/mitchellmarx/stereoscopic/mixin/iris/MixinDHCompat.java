@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mitchellmarx.stereoscopic.config.StereoConfig;
 import com.mitchellmarx.stereoscopic.core.StereoMath;
 import com.mitchellmarx.stereoscopic.core.StereoState;
+import com.gtnewhorizons.angelica.rendering.RenderingState;
 import net.coderbot.iris.compat.dh.DHCompat;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -55,20 +56,35 @@ import org.spongepowered.asm.mixin.injection.At;
  * handles packs whose DH terrain shader reads {@code iris_ProjectionMatrix} instead of
  * {@code dhProjection}. Separate uniforms; no double-shear.
  *
- * <p>Angelica's {@code DHCompat.getProjection()} returns the shared static {@code tempProj}
- * field. Mutating the returned instance here is safe because each call resets it via
- * {@code setPerspective} before we shear.
+ * <p>Without Distant Horizons, {@code DHCompat.getProjection()} returns Angelica's live main
+ * projection ({@code RenderingState.getProjectionMatrix()}), which already carries the shear from
+ * setupCameraTransform and also feeds the terrain chunk renderer. It is returned untouched:
+ * shearing it in place added the shear again on every call (about three per eye), so shader
+ * terrain got roughly 4x the convergence shear while block entities, drawn with the GL projection,
+ * got 1x, and drawer icons, chests and the block outline slid against the terrain. With DH the
+ * method returns its rebuilt, unsheared {@code tempProj}; that is sheared on a private copy, so the
+ * caller's matrix is never mutated either way.
  */
 @Mixin(value = DHCompat.class, remap = false)
 public abstract class MixinDHCompat {
+
+    @org.spongepowered.asm.mixin.Unique
+    private static final Matrix4f stereoscopic$shearedDhProjection = new Matrix4f();
 
     @ModifyReturnValue(method = "getProjection()Lorg/joml/Matrix4fc;", at = @At("RETURN"))
     private static Matrix4fc stereoscopic$shearDHProjection(Matrix4fc proj) {
         final StereoState s = StereoState.INSTANCE;
         if (!s.isActive() || !s.isInWorldPass()) return proj;
-        if (proj instanceof Matrix4f m) {
-            return StereoMath.applyConvergenceShear(m, s.getEyeOffset(), StereoConfig.stereoConvergence);
+        // No DH: this is the main projection itself, already sheared once. Never touch it.
+        final Matrix4f main = RenderingState.INSTANCE.getProjectionMatrix();
+        if (proj == main) return proj;
+        final Matrix4f out = StereoMath.applyConvergenceShear(stereoscopic$shearedDhProjection.set(proj),
+            s.getEyeOffset(), StereoConfig.stereoConvergence);
+        if (StereoConfig.debugMatrixFrames > 0f) {
+            org.apache.logging.log4j.LogManager.getLogger("StereoscopicDebug").info(
+                "dhProjection eye={} in.m00={} in.m20={} out.m20={} main.m00={} main.m20={} main.m22={} out.m22={}",
+                s.getEyeOffset(), proj.m00(), proj.m20(), out.m20(), main.m00(), main.m20(), main.m22(), out.m22());
         }
-        return proj;
+        return out;
     }
 }
