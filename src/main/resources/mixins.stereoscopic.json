@@ -33,6 +33,7 @@
     "minecraft.MixinGuiAchievement_Stereo",
     "minecraft.MixinMinecraft_AsyncCursor",
     "minecraft.MixinMinecraft_StereoAchievement",
+    "minecraft.MixinMinecraft_StereoDisplay",
     "minecraft.MixinMinecraft_StereoScratchFb",
     "minecraft.MixinScaledResolution_StereoFull",
     "sodium.MixinCeleritasWorldRenderer_DebugMatrices",

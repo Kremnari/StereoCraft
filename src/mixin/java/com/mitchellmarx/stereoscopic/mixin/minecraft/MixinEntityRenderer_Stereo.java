@@ -4,9 +4,11 @@ import com.gtnewhorizons.angelica.hudcaching.HUDCaching;
 import com.mitchellmarx.stereoscopic.compat.chromatictooltips.ChromaticTooltipsCompat;
 import com.mitchellmarx.stereoscopic.config.StereoConfig;
 import com.mitchellmarx.stereoscopic.core.StereoMode;
+import com.mitchellmarx.stereoscopic.core.StereoDisplay;
 import com.mitchellmarx.stereoscopic.core.StereoState;
 import com.mitchellmarx.stereoscopic.cursor.CursorPresentThread;
 import com.mitchellmarx.stereoscopic.cursor.StereoCursor;
+import com.mitchellmarx.stereoscopic.cursor.StereoMouse;
 import com.mitchellmarx.stereoscopic.render.PerEyeScratchFb;
 import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.common.eventhandler.EventBus;
@@ -21,7 +23,6 @@ import net.minecraft.client.renderer.EntityRenderer;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.shader.Framebuffer;
 import net.minecraftforge.client.event.GuiScreenEvent;
-import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -45,6 +46,7 @@ public abstract class MixinEntityRenderer_Stereo {
 
     @Inject(method = "updateCameraAndRender", at = @At("HEAD"))
     private void stereoscopic$stereoBeginFrame(float partialTicks, CallbackInfo ci) {
+        StereoDisplay.sync(Minecraft.getMinecraft());
         StereoState.INSTANCE.beginFrame();
         StereoCursor.update();
         stereoscopic$ensureIrisRebuiltForStereo();
@@ -81,7 +83,7 @@ public abstract class MixinEntityRenderer_Stereo {
             // Restore the full viewport for anything that runs after this frame's end
             // (screenshots, post-frame overlays) and assumes the default state.
             Minecraft mc = Minecraft.getMinecraft();
-            GL11.glViewport(0, 0, mc.displayWidth, mc.displayHeight);
+            GL11.glViewport(0, 0, StereoDisplay.windowWidth(mc), StereoDisplay.windowHeight(mc));
         }
         // Note: cursor thread's publishFrame() is intentionally NOT called here. It is called
         // later in the frame at framebufferRender HEAD (see MixinFramebuffer_AsyncCursor), so
@@ -105,8 +107,8 @@ public abstract class MixinEntityRenderer_Stereo {
         }
 
         final Minecraft mc = Minecraft.getMinecraft();
-        final int fullW = mc.displayWidth;
-        final int fullH = mc.displayHeight;
+        final int fullW = StereoDisplay.windowWidth(mc);
+        final int fullH = StereoDisplay.windowHeight(mc);
 
 
         // Both SBS_HALF and SBS_FULL split the window left/right — each eye owns a fullW/2 × fullH
@@ -128,6 +130,7 @@ public abstract class MixinEntityRenderer_Stereo {
         // the real one for the final blit destination.
         final Framebuffer realMainFb = mc.getFramebuffer();
 
+        PerEyeScratchFb.useGuiScratch(false);
         PerEyeScratchFb.ensureSized(fullW, fullH);
 
         // LEFT eye
@@ -143,8 +146,10 @@ public abstract class MixinEntityRenderer_Stereo {
             // LEFT's post-renderWorld state, which is already correct.
             RenderHelper.disableStandardItemLighting();
             GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+            StereoDisplay.beginWorldPass(mc);
             self.renderWorld(partialTicks, finishTimeNano);
         } finally {
+            StereoDisplay.endWorldPass(mc);
             PerEyeScratchFb.setActive(false);
         }
         PerEyeScratchFb.blitScratchToMain(realMainFb);
@@ -159,8 +164,10 @@ public abstract class MixinEntityRenderer_Stereo {
             PerEyeScratchFb.get().bindFramebuffer(true);
             RenderHelper.disableStandardItemLighting();
             GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+            StereoDisplay.beginWorldPass(mc);
             self.renderWorld(partialTicks, finishTimeNano);
         } finally {
+            StereoDisplay.endWorldPass(mc);
             PerEyeScratchFb.setActive(false);
         }
         PerEyeScratchFb.blitScratchToMain(realMainFb);
@@ -194,8 +201,8 @@ public abstract class MixinEntityRenderer_Stereo {
         // the published renderCachedHud stereo-safe (once-per-frame Xaero gate + full-screen
         // viewport for the cache fill); we drive it twice with eye-specific viewports.
         final Minecraft mc = Minecraft.getMinecraft();
-        final int fullW = mc.displayWidth;
-        final int fullH = mc.displayHeight;
+        final int fullW = StereoDisplay.windowWidth(mc);
+        final int fullH = StereoDisplay.windowHeight(mc);
 
         // Both SBS_HALF and SBS_FULL split the window left/right — each eye owns a fullW/2 × fullH
         // half. FULL differs only in per-eye projection aspect (MixinEntityRenderer_StereoCamera)
@@ -250,8 +257,8 @@ public abstract class MixinEntityRenderer_Stereo {
         // hides behind the dim BG anyway, so the visual delta is minor.
 
         final Minecraft mc = Minecraft.getMinecraft();
-        final int fullW = mc.displayWidth;
-        final int fullH = mc.displayHeight;
+        final int fullW = StereoDisplay.windowWidth(mc);
+        final int fullH = StereoDisplay.windowHeight(mc);
         // Both SBS_HALF and SBS_FULL split the window left/right — each eye owns a fullW/2 × fullH
         // half. FULL differs only in per-eye projection aspect (MixinEntityRenderer_StereoCamera)
         // and GUI layout width (MixinScaledResolution_StereoFull), never in these viewport rects.
@@ -264,9 +271,19 @@ public abstract class MixinEntityRenderer_Stereo {
         final int rightY = 0;
 
         final Framebuffer realMainFb = mc.getFramebuffer();
-        PerEyeScratchFb.ensureSized(fullW, fullH);
+        // SBS_FULL logical display: the screen is laid out for one eye (displayWidth is the eye's
+        // width), so it is drawn into an eye-sized scratch and blitted 1:1 into each half. Scissor
+        // rects mods build from displayWidth or scaleFactor then land where they mean to, with no
+        // remap. Otherwise (SBS_HALF) the window-sized scratch is squished into each half.
+        final boolean eyeSized = StereoDisplay.isLogical();
+        if (eyeSized) {
+            PerEyeScratchFb.ensureGuiSized(mc.displayWidth, mc.displayHeight);
+        } else {
+            PerEyeScratchFb.ensureSized(fullW, fullH);
+        }
+        PerEyeScratchFb.useGuiScratch(eyeSized);
 
-        // Render the screen ONCE at full display size into scratch.
+        // Render the screen ONCE into scratch.
         PerEyeScratchFb.setActive(true);
         try {
             PerEyeScratchFb.get().bindFramebuffer(true);
@@ -278,8 +295,9 @@ public abstract class MixinEntityRenderer_Stereo {
             // lighting enabled and HUD render can leave glColor in arbitrary state.
             RenderHelper.disableStandardItemLighting();
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            // Lets StereoGlRemap (backend mixins) widen GUI scissor rects in SBS_FULL.
-            StereoState.INSTANCE.setInScratchGuiDraw(true);
+            // Lets StereoGlRemap (backend mixins) widen GUI scissor rects in SBS_FULL without the
+            // logical display. With it the eye-sized scratch needs no remap.
+            StereoState.INSTANCE.setInScratchGuiDraw(!eyeSized);
             screen.drawScreen(mouseX, mouseY, partialTicks);
         } finally {
             StereoState.INSTANCE.setInScratchGuiDraw(false);
@@ -296,6 +314,7 @@ public abstract class MixinEntityRenderer_Stereo {
         StereoState.INSTANCE.enterGuiPass(rightX, rightY, eyeW, eyeH);
         PerEyeScratchFb.blitScratchToMain(realMainFb);
         StereoState.INSTANCE.exitGuiPass();
+        PerEyeScratchFb.useGuiScratch(false);
 
         // Restore main FB + full viewport. The DrawScreenEvent.Post handler that follows
         // (stereoscopic$stereoPostEvent) will set its own per-eye viewport.
@@ -330,8 +349,8 @@ public abstract class MixinEntityRenderer_Stereo {
         }
 
         final Minecraft mc = Minecraft.getMinecraft();
-        final int fullW = mc.displayWidth;
-        final int fullH = mc.displayHeight;
+        final int fullW = StereoDisplay.windowWidth(mc);
+        final int fullH = StereoDisplay.windowHeight(mc);
         final int eyeW = fullW / 2;
         final int eyeH = fullH;
         final boolean swap = StereoConfig.stereoSwapEyes;
@@ -364,8 +383,10 @@ public abstract class MixinEntityRenderer_Stereo {
             final ScaledResolution sr = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
             final int scaledWidth = sr.getScaledWidth();
             final int scaledHeight = sr.getScaledHeight();
-            final int cursorX = Mouse.getX() * scaledWidth / mc.displayWidth;
-            final int cursorY = scaledHeight - Mouse.getY() * scaledHeight / mc.displayHeight - 1;
+            // GUI coordinates, the way vanilla maps the mouse for drawScreen. StereoMouse reports
+            // the logical (eye-sized) display in SBS_FULL and is a pass-through otherwise.
+            final int cursorX = StereoMouse.getX() * scaledWidth / mc.displayWidth;
+            final int cursorY = scaledHeight - StereoMouse.getY() * scaledHeight / mc.displayHeight - 1;
 
             // Cursor on the just-rendered RIGHT eye viewport (still bound).
             stereoscopic$drawSyntheticCursor(cursorX, cursorY);

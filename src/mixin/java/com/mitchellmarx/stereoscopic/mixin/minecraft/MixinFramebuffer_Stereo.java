@@ -1,6 +1,7 @@
 package com.mitchellmarx.stereoscopic.mixin.minecraft;
 
 import com.mitchellmarx.stereoscopic.core.StereoMode;
+import com.mitchellmarx.stereoscopic.core.StereoDisplay;
 import com.mitchellmarx.stereoscopic.core.StereoState;
 import com.mitchellmarx.stereoscopic.render.PerEyeScratchFb;
 import net.minecraft.client.Minecraft;
@@ -35,8 +36,8 @@ public class MixinFramebuffer_Stereo {
         if (eye != StereoState.Eye.LEFT && eye != StereoState.Eye.RIGHT) return;
 
         final Minecraft mc = Minecraft.getMinecraft();
-        final int fullW = mc.displayWidth;
-        final int fullH = mc.displayHeight;
+        final int fullW = StereoDisplay.windowWidth(mc);
+        final int fullH = StereoDisplay.windowHeight(mc);
         final boolean sbs = mode.isSideBySide();
         final boolean half = mode.isHalf();
         final int eyeW = sbs ? (half ? fullW / 2 : fullW) : fullW;

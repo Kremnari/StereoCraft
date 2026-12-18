@@ -1,5 +1,6 @@
 package com.mitchellmarx.stereoscopic.mixin.minecraft;
 
+import com.mitchellmarx.stereoscopic.core.StereoDisplay;
 import com.mitchellmarx.stereoscopic.cursor.CursorPresentThread;
 import com.mitchellmarx.stereoscopic.render.PerEyeScratchFb;
 import net.minecraft.client.Minecraft;
@@ -60,7 +61,7 @@ public class MixinMinecraft_AsyncCursor {
             if (mc != null && !mc.isFullScreen()) {
                 final int w = Display.getWidth();
                 final int h = Display.getHeight();
-                if (w > 0 && h > 0 && (w != mc.displayWidth || h != mc.displayHeight)) {
+                if (w > 0 && h > 0 && (w != StereoDisplay.windowWidth(mc) || h != StereoDisplay.windowHeight(mc))) {
                     mc.resize(w, h);
                 }
             }

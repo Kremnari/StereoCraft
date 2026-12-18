@@ -40,16 +40,48 @@ public final class PerEyeScratchFb {
     /** When true, {@code Minecraft.getFramebuffer()} returns the scratch instance. */
     private static volatile boolean active = false;
 
-    /** Allocated framebuffer. Null until first {@link #ensureSized(int, int)}. */
+    /** World scratch, window-sized. Null until first {@link #ensureSized(int, int)}. */
     private static Framebuffer scratch = null;
     private static int scratchW = -1;
     private static int scratchH = -1;
+
+    /**
+     * GUI scratch, eye-sized, for SBS_FULL's logical display: the screen is drawn once at the
+     * eye's size and blitted 1:1 into each half. Null until first {@link #ensureGuiSized}.
+     */
+    private static Framebuffer guiScratch = null;
+    private static int guiW = -1;
+    private static int guiH = -1;
+    /** When true, {@link #get()} and the blit use the GUI scratch. */
+    private static boolean useGui = false;
 
     private PerEyeScratchFb() {}
 
     public static boolean isActive() { return active; }
     public static void setActive(boolean v) { active = v; }
-    public static Framebuffer get() { return scratch; }
+    public static Framebuffer get() { return useGui ? guiScratch : scratch; }
+
+    /** Pick the GUI scratch (true) or the world scratch (false) for {@link #get()} and blits. */
+    public static void useGuiScratch(boolean v) { useGui = v; }
+
+    /** Allocate or resize the eye-sized GUI scratch. Idempotent when dimensions match. */
+    public static Framebuffer ensureGuiSized(int width, int height) {
+        if (guiScratch != null && guiW == width && guiH == height) return guiScratch;
+        if (guiScratch != null) {
+            try {
+                guiScratch.deleteFramebuffer();
+            } catch (Throwable t) {
+                LOGGER.warn("GUI scratch FB delete failed during resize; GPU FB leaked.", t);
+            }
+            guiScratch = null;
+        }
+        guiScratch = new Framebuffer(width, height, true);
+        guiW = width;
+        guiH = height;
+        LOGGER.info("Allocated stereo GUI scratch framebuffer: {}x{} (FBO id={})", width, height,
+            guiScratch.framebufferObject);
+        return guiScratch;
+    }
 
     /**
      * Allocate the scratch FB at the given dimensions, or resize an existing one. Idempotent
@@ -86,11 +118,23 @@ public final class PerEyeScratchFb {
         }
         scratchW = -1;
         scratchH = -1;
+        if (guiScratch != null) {
+            try {
+                guiScratch.deleteFramebuffer();
+            } catch (Throwable t) {
+                LOGGER.warn("GUI scratch FB delete failed on dispose; GPU FB leaked.", t);
+            }
+            guiScratch = null;
+        }
+        guiW = -1;
+        guiH = -1;
+        useGui = false;
         active = false;
     }
 
     /**
-     * Blit the scratch FB into the main FB at the current eye's region, horizontally squished.
+     * Blit the selected scratch FB into the main FB at the current eye's region: squished for
+     * the window-sized world scratch, 1:1 for the eye-sized GUI scratch.
      * Uses raw {@code glBlitFramebuffer} so we can pick {@code GL_LINEAR} filtering and an
      * asymmetric source-vs-dest size — the higher-level MC blit helper forces equal-size +
      * {@code GL_NEAREST}, neither acceptable here.
@@ -105,8 +149,11 @@ public final class PerEyeScratchFb {
      * </ul>
      */
     public static void blitScratchToMain(Framebuffer mainFb) {
-        if (scratch == null) return;
+        final Framebuffer src = get();
+        if (src == null) return;
         if (mainFb == null) return;
+        final int srcW = useGui ? guiW : scratchW;
+        final int srcH = useGui ? guiH : scratchH;
         final StereoState s = StereoState.INSTANCE;
         final int dstX0 = s.getEyeVpX();
         final int dstY0 = s.getEyeVpY();
@@ -120,10 +167,10 @@ public final class PerEyeScratchFb {
         if (wasScissor) GL11.glDisable(GL11.GL_SCISSOR_TEST);
 
         try {
-            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, scratch.framebufferObject);
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, src.framebufferObject);
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, mainFb.framebufferObject);
             GL30.glBlitFramebuffer(
-                0, 0, scratchW, scratchH,
+                0, 0, srcW, srcH,
                 dstX0, dstY0, dstX1, dstY1,
                 GL11.GL_COLOR_BUFFER_BIT, GL11.GL_LINEAR);
         } finally {

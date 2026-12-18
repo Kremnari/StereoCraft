@@ -1,6 +1,7 @@
 package com.mitchellmarx.stereoscopic.mixin.minecraft;
 
 import com.mitchellmarx.stereoscopic.config.StereoConfig;
+import com.mitchellmarx.stereoscopic.core.StereoDisplay;
 import com.mitchellmarx.stereoscopic.core.StereoMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
@@ -47,6 +48,10 @@ public abstract class MixinScaledResolution_StereoFull {
     private void stereoscopic$halveGuiWidthForFullSbs(Minecraft mc, int width, int height, CallbackInfo ci) {
         final StereoMode mode = StereoConfig.stereoscopicMode;
         if (mode == null || !mode.isFull()) return;
+        // With the eye-sized logical display (StereoDisplay) displayWidth already is one eye's
+        // width, so the layout comes out per-eye with no halving. The halving still applies in
+        // the world pass, which runs at the window's width.
+        if (StereoDisplay.isLogical()) return;
         this.scaledWidth = (this.scaledWidth + 1) / 2;
         this.scaledWidthD = this.scaledWidthD * 0.5;
     }

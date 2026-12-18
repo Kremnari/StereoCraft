@@ -345,7 +345,9 @@ public final class StereoGuiProbe {
 
     private void shot(Minecraft mc, String name) {
         final String rel = "guiprobe/" + outDir.getName() + "/" + name + ".png";
-        ScreenShotHelper.saveScreenshot(mc.mcDataDir, rel, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+        final int winW = com.mitchellmarx.stereoscopic.core.StereoDisplay.windowWidth(mc);
+        final int winH = com.mitchellmarx.stereoscopic.core.StereoDisplay.windowHeight(mc);
+        ScreenShotHelper.saveScreenshot(mc.mcDataDir, rel, winW, winH, mc.getFramebuffer());
         final File f = new File(outDir, name + ".png");
         String metric = "";
         try {
@@ -356,7 +358,8 @@ public final class StereoGuiProbe {
         } catch (Exception ex) {
             metric = " (metric failed: " + ex + ")";
         }
-        note("shot " + name + " mode=" + StereoConfig.stereoscopicMode + " " + mc.displayWidth + "x" + mc.displayHeight
+        note("shot " + name + " mode=" + StereoConfig.stereoscopicMode + " " + winW + "x" + winH
+            + (winW != mc.displayWidth ? " logical=" + mc.displayWidth + "x" + mc.displayHeight : "")
             + " mouse=" + org.lwjgl.input.Mouse.getX() + "," + org.lwjgl.input.Mouse.getY()
             + " screen=" + (mc.currentScreen == null ? "none" : mc.currentScreen.getClass().getSimpleName())
             + (f.isFile() ? "" : " MISSING") + metric);

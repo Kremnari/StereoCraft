@@ -2,6 +2,7 @@ package com.mitchellmarx.stereoscopic.mixin.minecraft;
 
 import com.mitchellmarx.stereoscopic.config.StereoConfig;
 import com.mitchellmarx.stereoscopic.core.StereoMode;
+import com.mitchellmarx.stereoscopic.core.StereoDisplay;
 import com.mitchellmarx.stereoscopic.core.StereoState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.achievement.GuiAchievement;
@@ -40,8 +41,8 @@ public class MixinMinecraft_StereoAchievement {
         }
 
         final Minecraft mc = Minecraft.getMinecraft();
-        final int fullW = mc.displayWidth;
-        final int fullH = mc.displayHeight;
+        final int fullW = StereoDisplay.windowWidth(mc);
+        final int fullH = StereoDisplay.windowHeight(mc);
         final int eyeW = fullW / 2;
         final int eyeH = fullH;
         // Same swap-aware half selection as MixinEntityRenderer_Stereo's GUI paths.

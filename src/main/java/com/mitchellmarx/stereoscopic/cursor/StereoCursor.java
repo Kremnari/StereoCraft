@@ -1,5 +1,6 @@
 package com.mitchellmarx.stereoscopic.cursor;
 
+import com.mitchellmarx.stereoscopic.core.StereoDisplay;
 import com.mitchellmarx.stereoscopic.config.StereoConfig;
 import com.mitchellmarx.stereoscopic.core.StereoMode;
 import net.minecraft.client.Minecraft;
@@ -36,9 +37,9 @@ public final class StereoCursor {
             // Seed at left-eye center: MC re-centers Mouse to (displayW/2, displayH/2) on GUI
             // open, which lands on the seam between eyes (rightmost pixel of left eye).
             final Minecraft mc = Minecraft.getMinecraft();
-            final int halfW = mc.displayWidth / 2;
+            final int halfW = StereoDisplay.windowWidth(mc) / 2;
             vX = halfW / 2;
-            vY = mc.displayHeight / 2;
+            vY = StereoDisplay.windowHeight(mc) / 2;
             CursorPresentThread.setCursorHidden(true);
             CursorPresentThread.resetCursorPolling();
             weAreGrabbing = true;
@@ -75,8 +76,8 @@ public final class StereoCursor {
         if (!weAreGrabbing) return;
         final Minecraft mc = Minecraft.getMinecraft();
         if (mc == null) return;
-        final int halfW = mc.displayWidth / 2;
-        final int fullH = mc.displayHeight;
+        final int halfW = StereoDisplay.windowWidth(mc) / 2;
+        final int fullH = StereoDisplay.windowHeight(mc);
         if (vx < 0)              vx = 0;
         if (vx > halfW - 1)      vx = halfW - 1;
         if (vy < 0)              vy = 0;

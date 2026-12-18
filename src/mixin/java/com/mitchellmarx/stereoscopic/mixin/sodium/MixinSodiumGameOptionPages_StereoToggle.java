@@ -1,5 +1,6 @@
 package com.mitchellmarx.stereoscopic.mixin.sodium;
 
+import com.mitchellmarx.stereoscopic.core.StereoDisplay;
 import com.google.common.collect.ImmutableList;
 import com.mitchellmarx.stereoscopic.config.StereoConfig;
 import com.mitchellmarx.stereoscopic.core.StereoMode;
@@ -100,6 +101,9 @@ public abstract class MixinSodiumGameOptionPages_StereoToggle {
                         final boolean fullChanged =
                             (oldMode != null && oldMode.isFull()) != newMode.isFull();
                         final Minecraft mc = Minecraft.getMinecraft();
+                        // Switches the eye-sized logical display on or off right away (it also
+                        // re-lays out the open screen), so this page sees the new width.
+                        StereoDisplay.sync(mc);
                         if (fullChanged && mc.currentScreen != null) {
                             final ScaledResolution sr =
                                 new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
